@@ -1,15 +1,4 @@
 #!/usr/bin/env python3
-"""
-Solving strategies for Alien Tiles, and the benchmark CLI.
-
-Φ_K = F ∧ AtMost({u_ijh}, K); the optimum is the smallest satisfiable K.
-Modes follow Table 2 of the report: how K is chosen × how long a solver lives.
-
-    python3 sat/solver.py --input-dir prob027/data/benchmark_v1 --xlsx sat/results.xlsx
-    python3 sat/solver.py --input data/4x4_c3_easy.json --mode topdown-new
-    python3 sat/solver.py --input-dir data/ --mode feasibility
-"""
-
 from __future__ import annotations
 
 import math
@@ -31,7 +20,7 @@ from encoder import AlienTilesEncoder
 def _solver_for_bound(enc: AlienTilesEncoder, K: int) -> Glucose4:
     solver = Glucose4(bootstrap_with=enc.clauses.clauses)
 
-    if K < len(enc.unit_lits):        # a bound >= the literal count constrains nothing
+    if K < len(enc.unit_lits):        
         card: CNF = CardEnc.atmost(
             lits=enc.unit_lits,
             bound=K,
@@ -45,27 +34,6 @@ def _solver_for_bound(enc: AlienTilesEncoder, K: int) -> Glucose4:
 
 def _total_clicks(X: list[list[int]]) -> int:
     return sum(sum(row) for row in X)
-
-
-# Module-level and picklable: run_with_timeout runs these in a spawned child.
-
-def solve_feasibility(N: int, c: int, target: list[list[int]],
-                      witness=None) -> common.SolveResult:
-    enc = AlienTilesEncoder(N, c, target)
-    enc.build()
-    common.report({"Variables": enc.stats["vars"], "Clauses": enc.stats["clauses"],
-                   "SAT Calls": 1})
-
-    with Glucose4(bootstrap_with=enc.clauses.clauses) as solver:
-        if not solver.solve():
-            return common.SolveResult(X=None, n_vars=enc.stats["vars"],
-                                      n_clauses=enc.stats["clauses"],
-                                      extra={"SAT Calls": 1})
-        X = enc.decode(set(solver.get_model()))
-
-    return common.SolveResult(X=X, optimum=None, n_vars=enc.stats["vars"],
-                              n_clauses=enc.stats["clauses"],
-                              extra={"SAT Calls": 1})
 
 
 def _built_encoder(N: int, c: int, target: list[list[int]]) -> AlienTilesEncoder:
@@ -112,19 +80,18 @@ def _bound_literals(enc: AlienTilesEncoder, UB: int) -> tuple[list[int], list[li
 
 def _next_bound(strategy: str, LB: int, UB: int) -> int:
     if strategy == "linear":
-        return LB                                   # bottom-up
+        return LB                                   
     if strategy == "binary":
-        return (LB + UB - 1) // 2                   # midpoint
-    return UB - 1                                   # topdown
+        return (LB + UB - 1) // 2                   
+    return UB - 1                                   
 
 
 def solve_optimum(N: int, c: int, target: list[list[int]], witness=None,
                   strategy: str = "binary", incremental: bool = True) -> common.SolveResult:
-    """Minimise clicks. strategy picks K; incremental picks the solver lifecycle (Table 2)."""
     enc = _built_encoder(N, c, target)
     calls = 0
     LB = _calculate_lower_bound(N, c, target)
-    if LB is None:                                  # (27) has no solution: target infeasible
+    if LB is None:                                  
         return _result(enc, None, calls)
 
     solver = Glucose4(bootstrap_with=enc.clauses.clauses) if incremental else None
@@ -137,13 +104,13 @@ def solve_optimum(N: int, c: int, target: list[list[int]], witness=None,
         if incremental:
             ok = solver.solve(assumptions=[U[K]] if K < len(U) else [])
             return enc.decode(set(solver.get_model())) if ok else None
-        with _solver_for_bound(enc, K) as fresh:    # a new solver for every K
+        with _solver_for_bound(enc, K) as fresh:    
             return enc.decode(set(fresh.get_model())) if fresh.solve() else None
 
     try:
-        best_X = witness                            # 5.5 #1, already verified by run_instance
+        best_X = witness                            
         if best_X is None:
-            best_X = solve_at_most(len(enc.unit_lits))   # 5.5 #2: F alone, no bound
+            best_X = solve_at_most(len(enc.unit_lits))   
             if best_X is None:
                 return _result(enc, None, calls)
         UB = _total_clicks(best_X)
@@ -151,7 +118,7 @@ def solve_optimum(N: int, c: int, target: list[list[int]], witness=None,
         common.report({"LB": LB, "Total Clicks": UB, "_best_X": best_X})
 
         if incremental and LB < UB:
-            bound_lits, clauses = _bound_literals(enc, UB - 1)   # totalizer cut at UB - 1 (5.7)
+            bound_lits, clauses = _bound_literals(enc, UB - 1)   
             U.extend(bound_lits)
             solver.append_formula(clauses)
 
@@ -159,10 +126,10 @@ def solve_optimum(N: int, c: int, target: list[list[int]], witness=None,
             K = _next_bound(strategy, LB, UB)
             X = solve_at_most(K)
             if X is None:
-                LB = K + 1                          # nothing costs ≤ K
+                LB = K + 1                          
                 common.report({"LB": LB})
             else:
-                best_X, UB = X, _total_clicks(X)    # the real cost, which may be below K
+                best_X, UB = X, _total_clicks(X)    
                 common.report({"Total Clicks": UB, "_best_X": best_X})
         return _result(enc, best_X, calls, LB)
     finally:
@@ -172,7 +139,6 @@ def solve_optimum(N: int, c: int, target: list[list[int]], witness=None,
 
 def solve_maxsat(N: int, c: int, target: list[list[int]],
                  witness=None) -> common.SolveResult:
-    """MaxSAT: hard = F + U clauses, soft = [U_LB … U_UB], solved by RC2."""
     enc = _built_encoder(N, c, target)
     calls = 0
     LB = _calculate_lower_bound(N, c, target)
@@ -204,7 +170,6 @@ def solve_maxsat(N: int, c: int, target: list[list[int]],
 
 
 MODES = {
-    "feasibility": solve_feasibility,
     "linear-new": partial(solve_optimum, strategy="linear", incremental=False),
     "binary-new": partial(solve_optimum, strategy="binary", incremental=False),
     "topdown-new": partial(solve_optimum, strategy="topdown", incremental=False),
