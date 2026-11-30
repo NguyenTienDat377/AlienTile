@@ -95,7 +95,7 @@ def solve_optimum(N: int, c: int, target: list[list[int]], witness=None,
         return _result(enc, None, calls)
 
     solver = Glucose4(bootstrap_with=enc.clauses.clauses) if incremental else None
-    U = []                                          # U[K] means F0 ≤ K; filled once UB is known
+    U = []                                          
 
     def solve_at_most(K):
         nonlocal calls
@@ -240,7 +240,7 @@ def main() -> None:
                   f"{row.get('Status')} ({label}, "
                   f"{row.get('Runtime (s)')}s)", flush=True)
 
-    solved = sum(1 for r in rows if r.get("Status") == "OK")
+    solved = sum(1 for r in rows if r.get("Status") == "OPTIMAL")
     unsat = sum(1 for r in rows if r.get("Status") == "UNSAT")
     timeouts = sum(1 for r in rows if r.get("Status") == "TIMEOUT")
     print(f"Done: {solved} solved+verified, {unsat} UNSAT, "
