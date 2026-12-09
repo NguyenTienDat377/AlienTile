@@ -13,7 +13,7 @@ echo "cutoff ${TIMEOUT}s -> $XLSX"
 "$PY" -c "import sys; sys.path.insert(0,'sat'); import common; print('machine:', common.machine_label())"
 
 for MODE in binary-incr binary-new topdown-incr topdown-new \
-            linear-incr linear-new maxsat feasibility; do
+            linear-incr linear-new maxsat; do
   echo "===== $MODE ====="
   "$PY" -u sat/solver.py --input-dir "$DATA" --xlsx "$XLSX" --mode "$MODE" \
         --resume --timeout "$TIMEOUT" --quiet

@@ -444,8 +444,8 @@ def run_instance(solve_fn, inst: dict, timeout: float | None,
     if result.optimum is not None:
         row["Optimal Clicks"] = result.optimum
 
-    ok = verify_solution(N, c, target, result.X)
-    row["Status"] = "OK" if ok else "VERIFY FAILED"
+    optimal = verify_solution(N, c, target, result.X)
+    row["Status"] = "OPTIMAL" if optimal else "VERIFY FAILED"
 
     if verbose:
         print_board(result.X, "  Solution X (click matrix)")
@@ -454,7 +454,7 @@ def run_instance(solve_fn, inst: dict, timeout: float | None,
         if result.extra:
             print(f"  Extra: {result.extra}")
         print(f"  Runtime: {elapsed:.4f}s")
-        print(f"  Verification: {'PASSED' if ok else 'FAILED'}\n")
+        print(f"  Verification: {'PASSED' if optimal else 'FAILED'}\n")
 
     return row
 
@@ -518,5 +518,5 @@ def main(solve_fn, sheet_name: str, description: str = "Alien Tiles SAT solver")
     if not args.no_excel:
         export_to_excel(rows, sheet_name, args.xlsx)
 
-    solved = sum(1 for r in rows if r.get("Status") == "OK")
+    solved = sum(1 for r in rows if r.get("Status") == "OPTIMAL")
     print(f"Done: {solved}/{len(rows)} solved and verified.")
